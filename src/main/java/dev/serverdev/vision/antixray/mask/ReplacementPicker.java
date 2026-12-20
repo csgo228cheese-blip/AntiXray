@@ -1,4 +1,4 @@
-package dev.serverdev.vision.antiore.mask;
+package dev.serverdev.vision.antixray.mask;
 
 /**
  * Deterministic weighted block picker, modelled after Orebfuscator's random block lists.

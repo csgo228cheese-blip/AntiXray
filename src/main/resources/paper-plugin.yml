@@ -1,6 +1,6 @@
-name: AntiOre
+name: AntiXray
 version: '${project.version}'
-main: dev.serverdev.vision.antiore.AntiOrePlugin
+main: dev.serverdev.vision.antixray.AntiXrayPlugin
 api-version: '1.21'
 description: Ray-traced ore hiding for Paper, built on AntiCore.
 authors: [ServerDev]
@@ -15,9 +15,34 @@ dependencies:
       required: true
       join-classpath: true
 permissions:
-  antiore.admin:
-    description: Allows reloading and inspecting AntiOre.
+  antixray.admin:
+    description: Full AntiXray administration (all command nodes).
     default: op
-  antiore.bypass:
+    children:
+      antixray.command.help: true
+      antixray.command.status: true
+      antixray.command.reload: true
+      antixray.command.probe: true
+      antixray.command.lists: true
+      antixray.command.debug: true
+  antixray.bypass:
     description: Skips ore hiding for this player.
     default: false
+  antixray.command.help:
+    description: Show the AntiXray command list.
+    default: op
+  antixray.command.status:
+    description: Show AntiXray status and cache counters.
+    default: op
+  antixray.command.reload:
+    description: Reload AntiXray config, replacement lists and messages.
+    default: op
+  antixray.command.probe:
+    description: Inspect the targeted block as AntiXray sees it.
+    default: op
+  antixray.command.lists:
+    description: Show configured random replacement lists.
+    default: op
+  antixray.command.debug:
+    description: Toggle AntiXray debug logging.
+    default: op

@@ -20,5 +20,5 @@ jobs:
       - name: Upload plugin jar
         uses: actions/upload-artifact@v4
         with:
-          name: AntiOre
-          path: target/AntiOre-*.jar
+          name: AntiXray
+          path: target/AntiXray-*.jar

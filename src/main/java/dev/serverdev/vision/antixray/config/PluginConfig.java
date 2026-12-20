@@ -1,4 +1,4 @@
-package dev.serverdev.vision.antiore.config;
+package dev.serverdev.vision.antixray.config;
 
 import java.util.List;
 import java.util.Map;
@@ -12,10 +12,26 @@ public record PluginConfig(
         String fillMaterial,
         Replacements replacements,
         Map<String, Boolean> worlds,
+        Map<String, WorldOptions> worldOptions,
         boolean debug
 ) {
     public boolean worldEnabled(String worldName) {
-        return worlds.getOrDefault(worldName, true);
+        WorldOptions options = worldOptions.get(worldName.toLowerCase(java.util.Locale.ROOT));
+        return options == null ? worlds.getOrDefault(worldName, true) : options.enabled();
+    }
+
+    public WorldOptions worldOptions(String worldName) {
+        WorldOptions options = worldOptions.get(worldName.toLowerCase(java.util.Locale.ROOT));
+        return options == null
+                ? new WorldOptions(worldEnabled(worldName), surfaceLayers, fillMaterial)
+                : options;
+    }
+
+    public record WorldOptions(boolean enabled, int surfaceLayers, String fillMaterial) {
+        public WorldOptions {
+            surfaceLayers = Math.max(0, Math.min(32, surfaceLayers));
+            fillMaterial = fillMaterial == null || fillMaterial.isBlank() ? "AUTO" : fillMaterial;
+        }
     }
 
     public enum ReplacementMode { FILL, RANDOM }

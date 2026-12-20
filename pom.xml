@@ -5,10 +5,10 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>dev.serverdev.vision</groupId>
-    <artifactId>antiore</artifactId>
-    <version>2.0.0</version>
+    <artifactId>antixray</artifactId>
+    <version>2.2.2</version>
     <packaging>jar</packaging>
-    <name>AntiOre</name>
+    <name>AntiXray</name>
     <description>Ray-traced ore hiding for Paper, built on AntiCore</description>
     <licenses>
         <license>
@@ -21,8 +21,8 @@
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <paper.version>1.21.11-R0.1-SNAPSHOT</paper.version>
-        <packetevents.version>2.15.0</packetevents.version>
+        <paper.version>1.21-R0.1-20240810.100446-132</paper.version>
+        <packetevents.version>2.15.1</packetevents.version>
         <junit.version>5.11.4</junit.version>
     </properties>
 
@@ -61,7 +61,7 @@
         <dependency>
             <groupId>com.github.csgo228cheese-blip</groupId>
             <artifactId>anticore</artifactId>
-            <version>1.1.0</version>
+            <version>1.4.2</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -73,7 +73,7 @@
     </dependencies>
 
     <build>
-        <finalName>AntiOre-${project.version}</finalName>
+        <finalName>AntiXray-${project.version}</finalName>
         <resources>
             <resource>
                 <directory>src/main/resources</directory>

@@ -1,4 +1,4 @@
-package dev.serverdev.vision.antiore.config;
+package dev.serverdev.vision.antixray.config;
 
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -21,30 +21,47 @@ public final class ConfigLoader {
 
     public static PluginConfig load(JavaPlugin plugin, Logger logger) {
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "config.yml"));
-        int version = yaml.getInt("config-version", 1);
-        if (version != 1 && version != 2) {
-            logger.warning("Unknown config-version " + version + "; loading with v2 semantics");
+        int version = yaml.getInt("config-version", 3);
+        if (version < 1 || version > 3) {
+            logger.warning("Unknown config-version " + version + "; loading with v3 semantics");
         }
         List<String> ores = yaml.getStringList("ores");
         if (ores.isEmpty()) {
-            logger.warning("ores list is empty; AntiOre will not hide anything");
+            logger.warning("ores list is empty; AntiXray will not hide anything");
         }
         Map<String, Boolean> worlds = new HashMap<>();
+        Map<String, PluginConfig.WorldOptions> worldOptions = new HashMap<>();
+        int defaultLayers = clamp(yaml.getInt("surface-layers", 0));
+        String defaultFill = yaml.getString("fill-material", "AUTO");
         ConfigurationSection section = yaml.getConfigurationSection("worlds");
         if (section != null) {
             for (String name : section.getKeys(false)) {
-                worlds.put(name, section.getBoolean(name, true));
+                String key = name.toLowerCase(Locale.ROOT);
+                ConfigurationSection world = section.getConfigurationSection(name);
+                if (world == null) {
+                    boolean enabled = section.getBoolean(name, true);
+                    worlds.put(name, enabled);
+                    worldOptions.put(key, new PluginConfig.WorldOptions(enabled, defaultLayers, defaultFill));
+                    continue;
+                }
+                boolean enabled = world.getBoolean("enabled", true);
+                worlds.put(name, enabled);
+                worldOptions.put(key, new PluginConfig.WorldOptions(
+                        enabled,
+                        world.getInt("surface-layers", defaultLayers),
+                        world.getString("fill-material", defaultFill)));
             }
         }
         PluginConfig.Replacements replacements = loadReplacements(yaml, logger);
         return new PluginConfig(
                 version,
                 yaml.getBoolean("enabled", true),
-                clamp(yaml.getInt("surface-layers", 5)),
+                defaultLayers,
                 List.copyOf(ores),
-                yaml.getString("fill-material", "AUTO"),
+                defaultFill,
                 replacements,
                 Map.copyOf(worlds),
+                Map.copyOf(worldOptions),
                 yaml.getBoolean("debug", false)
         );
     }

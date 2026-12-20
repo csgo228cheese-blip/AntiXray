@@ -1,4 +1,4 @@
-package dev.serverdev.vision.antiore.mask;
+package dev.serverdev.vision.antixray.mask;
 
 import com.github.retrooper.packetevents.protocol.player.ClientVersion;
 import com.github.retrooper.packetevents.protocol.world.chunk.BaseChunk;
@@ -12,14 +12,17 @@ import com.github.retrooper.packetevents.protocol.world.chunk.palette.Palette;
 import com.github.retrooper.packetevents.protocol.world.chunk.palette.PaletteType;
 import com.github.retrooper.packetevents.protocol.world.chunk.palette.SingletonPalette;
 import com.github.retrooper.packetevents.protocol.world.chunk.storage.BitStorage;
+import dev.serverdev.vision.anticore.api.AntiCoreApi;
 import dev.serverdev.vision.anticore.api.ChunkMaskLayer;
 import dev.serverdev.vision.anticore.api.MaskedChunk;
-import dev.serverdev.vision.antiore.config.PluginConfig;
+import dev.serverdev.vision.antixray.config.PluginConfig;
+import dev.serverdev.vision.core.block.BlockFlags;
 import dev.serverdev.vision.core.mask.ChunkMasker;
+import dev.serverdev.vision.core.ray.VoxelRaycaster;
 import dev.serverdev.vision.core.visibility.PlayerVisibility;
 import dev.serverdev.vision.core.world.ChunkData;
 import dev.serverdev.vision.core.world.WorldData;
-import org.bukkit.GameMode;
+
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 
@@ -41,15 +44,17 @@ import java.util.logging.Logger;
  * and ores in the protected surface band stay real, matching AntiFreecam's
  * surface policy.
  */
-public final class OreMaskLayer implements ChunkMaskLayer {
+public final class XrayMaskLayer implements ChunkMaskLayer {
     private static final int ORE_TABLE_SIZE = 1 << 17;
 
     private final ClientVersion version;
     private final Logger logger;
+    private final AntiCoreApi core;
     private volatile PluginConfig config;
     private boolean[] oreFlags = new boolean[ORE_TABLE_SIZE];
     private Set<Integer> extraOres = Set.of();
     private int fillOverride = -1;
+    private final Map<String, Integer> worldFillOverrides = new ConcurrentHashMap<>();
     private PluginConfig.Replacements replacements =
             new PluginConfig.Replacements(PluginConfig.ReplacementMode.FILL, false, List.of());
     private List<ResolvedList> resolvedLists = List.of();
@@ -63,9 +68,10 @@ public final class OreMaskLayer implements ChunkMaskLayer {
     private final LongAdder chunksWithOres = new LongAdder();
     private final LongAdder oresHidden = new LongAdder();
 
-    public OreMaskLayer(ClientVersion version, PluginConfig config, Logger logger) {
+    public XrayMaskLayer(ClientVersion version, PluginConfig config, Logger logger, AntiCoreApi core) {
         this.version = version;
         this.logger = logger;
+        this.core = core;
         int stoneId = resolveBlock("stone", -1);
         this.stone = stoneId > 0 ? stoneId : 1;
         int deepslateId = resolveBlock("deepslate", -1);
@@ -117,6 +123,16 @@ public final class OreMaskLayer implements ChunkMaskLayer {
         String material = newConfig.fillMaterial();
         this.fillOverride = material == null || material.equalsIgnoreCase("AUTO") ? -1
                 : resolveBlock(material, -1);
+        worldFillOverrides.clear();
+        for (Map.Entry<String, PluginConfig.WorldOptions> entry : newConfig.worldOptions().entrySet()) {
+            String fill = entry.getValue().fillMaterial();
+            if (fill != null && !fill.equalsIgnoreCase("AUTO")) {
+                int id = resolveBlock(fill, -1);
+                if (id > 0) {
+                    worldFillOverrides.put(entry.getKey().toLowerCase(Locale.ROOT), id);
+                }
+            }
+        }
         this.replacements = newConfig.replacements() == null
                 ? new PluginConfig.Replacements(PluginConfig.ReplacementMode.FILL, false, List.of())
                 : newConfig.replacements();
@@ -148,7 +164,7 @@ public final class OreMaskLayer implements ChunkMaskLayer {
         }
         this.resolvedLists = List.copyOf(resolvedRandom);
         this.replacementTables.clear();
-        logger.info("AntiOre resolved " + resolved + "/" + newConfig.ores().size()
+        logger.info("AntiXray resolved " + resolved + "/" + newConfig.ores().size()
                 + " ores, fillOverride=" + fillOverride + " stone=" + stone + " deepslate=" + deepslate
                 + ", replacements=" + replacements.mode() + (replacements.layer() ? "/layer" : "")
                 + ", randomLists=" + resolvedLists.size());
@@ -276,39 +292,7 @@ public final class OreMaskLayer implements ChunkMaskLayer {
         }
     }
 
-    /**
-     * Copies a section while preserving its compact local palette. Ore-bearing
-     * sections exist in every chunk at every depth; a global-palette copy would
-     * cost ~7.7 KB per section and dominate the heap at view distance 32.
-     */
-    private BaseChunk copyCompact(BaseChunk source) {
-        if (!(source instanceof Chunk_v1_18 chunk)) {
-            return ChunkMasker.copySection(source, version);
-        }
-        DataPalette data = chunk.getChunkData();
-        if (data == null || data.palette == null) {
-            return ChunkMasker.copySection(source, version);
-        }
-        Palette palette = data.palette;
-        DataPalette copyPalette;
-        if (palette instanceof SingletonPalette single) {
-            copyPalette = new DataPalette(new SingletonPalette(single.idToState(0)), null, PaletteType.CHUNK);
-        } else if (palette instanceof GlobalPalette) {
-            BitStorage storage = new BitStorage(15, 4096, data.storage.getData().clone());
-            copyPalette = new DataPalette(GlobalPalette.INSTANCE, storage, PaletteType.CHUNK);
-        } else {
-            int bits = palette.getBits();
-            int size = palette.size();
-            int[] states = new int[size];
-            for (int i = 0; i < size; i++) {
-                states[i] = palette.idToState(i);
-            }
-            BitStorage storage = new BitStorage(bits, 4096, data.storage.getData().clone());
-            copyPalette = new DataPalette(new ListPalette(bits, states), storage, PaletteType.CHUNK);
-        }
-        return new Chunk_v1_18(version, chunk.getBlockCount(), chunk.getFluidCount(),
-                copyPalette, chunk.getBiomeData());
-    }
+    
 
     private int resolveBlock(String name, int fallback) {
         org.bukkit.Material material = org.bukkit.Material.matchMaterial(
@@ -340,12 +324,12 @@ public final class OreMaskLayer implements ChunkMaskLayer {
     public MaskedChunk mask(Player player, ChunkData data, Column column, LightData light,
                             PlayerVisibility visibility) {
         World world = player.getWorld();
-        if (!enabled(world) || player.getGameMode() == GameMode.SPECTATOR
-                || player.hasPermission("antiore.bypass")) {
+        if (!enabled(world) || player.hasPermission("antixray.bypass")) {
             return new MaskedChunk(column, light);
         }
         ChunkOres ores = cache.computeIfAbsent(world.getUID(), id -> new ConcurrentHashMap<>())
                 .computeIfAbsent(WorldData.chunkKey(data.chunkX(), data.chunkZ()), key -> new ChunkOres());
+        ores.ensureSource(column);
         if (!ores.indexed()) {
             ores.index(this, column, data);
         }
@@ -356,7 +340,7 @@ public final class OreMaskLayer implements ChunkMaskLayer {
         if (visibility == null || !visibility.hasVisibilityInChunk(data.chunkX(), data.chunkZ())) {
             return new MaskedChunk(base, light);
         }
-        return new MaskedChunk(ores.reveal(this, data, base, visibility), light);
+        return new MaskedChunk(ores.reveal(this, world, data, base, visibility), light);
     }
 
     @Override
@@ -365,6 +349,29 @@ public final class OreMaskLayer implements ChunkMaskLayer {
         if (worldCache != null) {
             worldCache.remove(WorldData.chunkKey(x >> 4, z >> 4));
         }
+    }
+
+    @Override
+    public void onBlockChange(World world, int x, int y, int z, ChunkData.BlockUpdate update) {
+        Map<Long, ChunkOres> worldCache = cache.get(world.getUID());
+        if (worldCache == null) {
+            return;
+        }
+        ChunkOres ores = worldCache.get(WorldData.chunkKey(x >> 4, z >> 4));
+        if (ores == null) {
+            return;
+        }
+        boolean oldOre = isOre(update.oldStateId());
+        boolean newOre = isOre(update.newStateId());
+        if (!oldOre && !newOre) {
+            // A non-ore block cannot change the ore list; only a surface move can
+            // change which ores fall inside the protected band.
+            if (update.oldSurfaceY() != update.newSurfaceY()) {
+                ores.invalidateBase();
+            }
+            return;
+        }
+        ores.updateOre(world, x, y, z, oldOre, newOre, update.oldStateId(), update.newStateId());
     }
 
     @Override
@@ -380,17 +387,70 @@ public final class OreMaskLayer implements ChunkMaskLayer {
         cache.remove(world.getUID());
     }
 
-    boolean isOre(int stateId) {
+    public int surfaceLayers(World world) {
+        return config.worldOptions(world.getName()).surfaceLayers();
+    }
+
+    public boolean isOre(int stateId) {
         if (stateId >= 0 && stateId < oreFlags.length) {
             return oreFlags[stateId];
         }
         return extraOres.contains(stateId);
     }
 
+    /**
+     * Strict line-of-sight check for an ore: being adjacent to air is not
+     * enough; the eye must reach the ore block without crossing an occluder.
+     */
+    private boolean visibleByRay(World world, PlayerVisibility visibility, int x, int y, int z) {
+        WorldData data = core.world(world);
+        if (data == null) {
+            return false;
+        }
+        double sx = visibility.eyeX();
+        double sy = visibility.eyeY();
+        double sz = visibility.eyeZ();
+        double tx = x + 0.5;
+        double ty = y + 0.5;
+        double tz = z + 0.5;
+        double dx = tx - sx;
+        double dy = ty - sy;
+        double dz = tz - sz;
+        double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (dist < 0.001) {
+            return true;
+        }
+        boolean[] blocked = {false};
+        VoxelRaycaster.traceVoxels(data, sx, sy, sz, dx, dy, dz, dist, (bx, by, bz, flags) -> {
+            if (bx == x && by == y && bz == z) {
+                return false;
+            }
+            if ((flags & BlockFlags.OCCLUDING) != 0) {
+                blocked[0] = true;
+                return false;
+            }
+            return true;
+        });
+        return !blocked[0];
+    }
+
     private int fillFor(World world, int y) {
+        String key = world.getName().toLowerCase(Locale.ROOT);
+        Integer perWorld = worldFillOverrides.get(key);
+        if (perWorld != null) {
+            return perWorld;
+        }
+        PluginConfig.WorldOptions options = config.worldOptions(world.getName());
+        if (options.fillMaterial().equalsIgnoreCase("AUTO") && !config.fillMaterial().equalsIgnoreCase("AUTO")) {
+            return environmentFill(world, y);
+        }
         if (fillOverride > 0) {
             return fillOverride;
         }
+        return environmentFill(world, y);
+    }
+
+    private int environmentFill(World world, int y) {
         return switch (world.getEnvironment()) {
             case NETHER -> netherrack;
             case THE_END -> endStone;
@@ -424,12 +484,22 @@ public final class OreMaskLayer implements ChunkMaskLayer {
         private int chunkZ;
         private int minSectionY;
         private volatile Column base;
+        private volatile Column sourceColumn;
+
+        synchronized void ensureSource(Column column) {
+            if (sourceColumn != column) {
+                sourceColumn = column;
+                indexed = false;
+                count = 0;
+                base = null;
+            }
+        }
 
         boolean indexed() {
             return indexed;
         }
 
-        synchronized void index(OreMaskLayer owner, Column column, ChunkData data) {
+        synchronized void index(XrayMaskLayer owner, Column column, ChunkData data) {
             if (indexed) {
                 return;
             }
@@ -464,7 +534,7 @@ public final class OreMaskLayer implements ChunkMaskLayer {
             }
         }
 
-        private static boolean mayContainOre(OreMaskLayer owner, BaseChunk chunk) {
+        private static boolean mayContainOre(XrayMaskLayer owner, BaseChunk chunk) {
             if (!(chunk instanceof Chunk_v1_18 modern)) {
                 return true;
             }
@@ -498,7 +568,48 @@ public final class OreMaskLayer implements ChunkMaskLayer {
             count++;
         }
 
-        Column base(OreMaskLayer owner, World world, Column column, ChunkData data) {
+        synchronized void invalidateBase() {
+            base = null;
+        }
+
+        /** Incremental update for one block change; avoids re-indexing the whole chunk. */
+        synchronized void updateOre(World world, int worldX, int worldY, int worldZ,
+                                    boolean oldOre, boolean newOre, int oldState, int newState) {
+            base = null;
+            if (!indexed) {
+                return;
+            }
+            int section = (worldY >> 4) - minSectionY;
+            int position = ((worldY & 15) << 8) | ((worldZ & 15) << 4) | (worldX & 15);
+            int found = -1;
+            for (int i = 0; i < count; i++) {
+                if (sections[i] == section && positions[i] == position) {
+                    found = i;
+                    break;
+                }
+            }
+            if (oldOre && newOre) {
+                if (found >= 0) {
+                    states[found] = newState;
+                }
+                return;
+            }
+            if (oldOre) {
+                if (found >= 0) {
+                    int last = --count;
+                    sections[found] = sections[last];
+                    positions[found] = positions[last];
+                    states[found] = states[last];
+                }
+                return;
+            }
+            // new ore
+            if (found < 0) {
+                append(section, position, newState);
+            }
+        }
+
+        Column base(XrayMaskLayer owner, World world, Column column, ChunkData data) {
             Column existing = base;
             if (existing != null) {
                 return existing;
@@ -513,18 +624,18 @@ public final class OreMaskLayer implements ChunkMaskLayer {
                 }
                 BaseChunk[] result = column.getChunks().clone();
                 BaseChunk[] copies = new BaseChunk[result.length];
-                int layers = owner.config.surfaceLayers();
+                int layers = owner.config.worldOptions(world.getName()).surfaceLayers();
                 for (int i = 0; i < count; i++) {
                     int section = sections[i];
                     int pos = positions[i];
                     int lx = pos & 15;
                     int lz = (pos >> 4) & 15;
                     int y = ((minSectionY + section) << 4) | ((pos >> 8) & 15);
-                    if (!OreRules.shouldHide(y, data.surfaceY(lx, lz), layers, false)) {
+                    if (!XrayRules.shouldHide(y, data.surfaceY(lx, lz), layers, false)) {
                         continue;
                     }
                     if (copies[section] == null) {
-                        copies[section] = owner.copyCompact(result[section]);
+                        copies[section] = ChunkMasker.copyCompact(result[section], owner.version);
                     }
                     int worldX = (chunkX << 4) | lx;
                     int worldZ = (chunkZ << 4) | lz;
@@ -542,13 +653,13 @@ public final class OreMaskLayer implements ChunkMaskLayer {
             }
         }
 
-        Column reveal(OreMaskLayer owner, ChunkData data, Column base, PlayerVisibility visibility) {
+        Column reveal(XrayMaskLayer owner, World world, ChunkData data, Column base, PlayerVisibility visibility) {
             if (count == 0) {
                 return base;
             }
             BaseChunk[] result = base.getChunks().clone();
             BaseChunk[] copies = new BaseChunk[result.length];
-            int layers = owner.config.surfaceLayers();
+            int layers = owner.config.worldOptions(world.getName()).surfaceLayers();
             boolean any = false;
             for (int i = 0; i < count; i++) {
                 int section = sections[i];
@@ -556,16 +667,20 @@ public final class OreMaskLayer implements ChunkMaskLayer {
                 int lx = pos & 15;
                 int lz = (pos >> 4) & 15;
                 int y = ((minSectionY + section) << 4) | ((pos >> 8) & 15);
-                if (!OreRules.shouldHide(y, data.surfaceY(lx, lz), layers, false)) {
+                if (!XrayRules.shouldHide(y, data.surfaceY(lx, lz), layers, false)) {
                     continue;
                 }
                 int worldX = (chunkX << 4) | lx;
                 int worldZ = (chunkZ << 4) | lz;
-                if (!visibility.isVisible(worldX, y, worldZ)) {
+                // The ray mask says the ore is in the visible volume; require a
+                // strict direct line from the eye as well, so ores touching air
+                // around a corner or behind another block stay hidden.
+                if (visibility == null || !visibility.isVisible(worldX, y, worldZ)
+                        || !owner.visibleByRay(world, visibility, worldX, y, worldZ)) {
                     continue;
                 }
                 if (copies[section] == null) {
-                    copies[section] = owner.copyCompact(result[section]);
+                    copies[section] = ChunkMasker.copyCompact(result[section], owner.version);
                 }
                 copies[section].set(lx, (pos >> 8) & 15, lz, states[i]);
                 any = true;

@@ -1,0 +1,26 @@
+prefix: "<gray>[<aqua>AntiXray</aqua>]</gray> "
+command:
+  no-permission: "<red>У вас нет прав на эту команду."
+  unknown: "<red>Неизвестная подкоманда. Используйте <white>/antixray help</white>."
+  reloaded: "<green>Конфигурация перезагружена за <white><time> мс</white>."
+  status:
+    header: "<gray>Статус AntiXray</gray>"
+    line: "<gray><key>:</gray> <white><value></white>"
+  help:
+    - "<gray>Команды AntiXray:</gray>"
+    - "<white>/antixray status</white> <dark_gray>-</dark_gray> настройки, кэш и счётчики"
+    - "<white>/antixray probe</white> <dark_gray>-</dark_gray> проверить блок, на который вы смотрите"
+    - "<white>/antixray lists</white> <dark_gray>-</dark_gray> списки случайных замен"
+    - "<white>/antixray reload</white> <dark_gray>-</dark_gray> перезагрузить конфиг, списки и сообщения"
+    - "<white>/antixray debug</white> <dark_gray>-</dark_gray> переключить отладочный лог"
+  probe:
+    player-only: "<red>Эта подкоманда только для игрока."
+    no-target: "<gray>В радиусе нет блока."
+    header: "<gray>Проверка руды:</gray>"
+    block: "<gray>блок:</gray> <white><block></white> <gray>руда:</gray> <white><ore></white> <gray>surface:</gray> <white><surface></white> <gray>скрыт:</gray> <white><hidden></white>"
+  lists:
+    header: "<gray>Списки замен (<mode>, layer=<layer>):</gray>"
+    entry: "<gray> - <white><name></white> миры=<worlds> y=<min>..<max> блоков=<blocks>"
+    empty: "<gray>Списки случайных замен не настроены."
+  debug-on: "<green>Отладочный лог включён."
+  debug-off: "<gray>Отладочный лог выключен."

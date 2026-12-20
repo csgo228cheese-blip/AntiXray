@@ -1,4 +1,4 @@
-package dev.serverdev.vision.antiore.mask;
+package dev.serverdev.vision.antixray.mask;
 
 import org.junit.jupiter.api.Test;
 

@@ -1,15 +1,15 @@
-AntiOre
+AntiXray
 Copyright (C) 2026 ServerDev
 
-AntiOre is free software: you can redistribute it and/or modify it under the terms of the
+AntiXray is free software: you can redistribute it and/or modify it under the terms of the
 GNU General Public License as published by the Free Software Foundation, version 3 of the
 License.
 
-AntiOre is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+AntiXray is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
 without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
 See the GNU General Public License for more details.
 
-You should have received a copy of the GNU General Public License along with AntiOre.
+You should have received a copy of the GNU General Public License along with AntiXray.
 If not, see <https://www.gnu.org/licenses/>.
 
 ---
@@ -23,5 +23,5 @@ Portions of the design and configuration semantics are derived from Orebfuscator
 
 Specifically: weighted random replacement block lists with Y ranges and per-world
 selection (randomBlocks), layer obfuscation (layerObfuscation), and the weighted
-multi-list merging semantics. AntiOre does not include Orebfuscator's ProtocolLib
+multi-list merging semantics. AntiXray does not include Orebfuscator's ProtocolLib
 packet engine; it uses PacketEvents and AntiCore's per-player ray visibility.

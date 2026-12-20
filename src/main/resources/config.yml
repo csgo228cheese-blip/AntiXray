@@ -1,12 +1,24 @@
-# AntiOre configuration
+# AntiXray configuration
 # config-version is managed by the plugin. Do not edit it manually.
-config-version: 2
+config-version: 3
+
+# Messages locale: en_EN (default) or ru_RU. Uses messages.yml / messages_ru_RU.yml.
+language: en_EN
+
+# Use the player's Minecraft locale: ru -> Russian, anything else -> English.
+# When false, the configured language is used for everyone.
+player-locale: true
+
+# Check the GitHub releases endpoint for a newer plugin version on startup.
+update-check: true
 
 enabled: true
 
-# The top N blocks of every column stay real, matching AntiFreecam. Ores in
-# this band are never replaced.
-surface-layers: 5
+# The top N blocks of every column stay real. 0 keeps only the actual surface
+# block real: an ore one block under the grass is already hidden unless the
+# player can genuinely see it. Raise this only if you want a visible band of
+# near-surface ores left untouched.
+surface-layers: 0
 
 # Materials that are treated as ores. They are hidden unless the player has a
 # line of sight to them (AntiCore visibility) or they sit in the surface band.
@@ -94,9 +106,17 @@ replacements:
         end_stone: 15
         obsidian: 1
 
+# Per-world overrides. `worlds.<name>: false` disables AntiXray in that world.
+# A section can also change surface-layers/fill-material for that world.
+# World names match Bukkit/Multiverse-Core names exactly (case-insensitive).
 worlds:
-  world: true
-  world_nether: true
-  world_the_end: true
+  world:
+    enabled: true
+    surface-layers: 0
+    fill-material: AUTO
+  world_nether:
+    enabled: true
+  world_the_end:
+    enabled: true
 
 debug: false

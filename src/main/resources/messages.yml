@@ -1,10 +1,26 @@
-prefix: "<gray>[<aqua>AntiOre</aqua>]</gray> "
+prefix: "<gray>[<aqua>AntiXray</aqua>]</gray> "
 command:
   no-permission: "<red>You do not have permission to use this command."
-  unknown: "<red>Unknown subcommand. Use /antiore status|reload|debug."
+  unknown: "<red>Unknown subcommand. Use <white>/antixray help</white>."
   reloaded: "<green>Configuration reloaded in <white><time> ms</white>."
   status:
-    header: "<gray>AntiOre status</gray>"
+    header: "<gray>AntiXray status</gray>"
     line: "<gray><key>:</gray> <white><value></white>"
+  help:
+    - "<gray>AntiXray commands:</gray>"
+    - "<white>/antixray status</white> <dark_gray>-</dark_gray> settings, cache and hidden counters"
+    - "<white>/antixray probe</white> <dark_gray>-</dark_gray> inspect the block you are looking at"
+    - "<white>/antixray lists</white> <dark_gray>-</dark_gray> show random replacement lists"
+    - "<white>/antixray reload</white> <dark_gray>-</dark_gray> reload config, lists and messages"
+    - "<white>/antixray debug</white> <dark_gray>-</dark_gray> toggle debug logging"
+  probe:
+    player-only: "<red>This subcommand can only be used by a player."
+    no-target: "<gray>No block in reach."
+    header: "<gray>Ore probe:</gray>"
+    block: "<gray>block:</gray> <white><block></white> <gray>ore:</gray> <white><ore></white> <gray>surface:</gray> <white><surface></white> <gray>hidden:</gray> <white><hidden></white>"
+  lists:
+    header: "<gray>Replacement lists (<mode>, layer=<layer>):</gray>"
+    entry: "<gray> - <white><name></white> worlds=<worlds> y=<min>..<max> blocks=<blocks>"
+    empty: "<gray>No random replacement lists configured."
   debug-on: "<green>Debug logging enabled."
   debug-off: "<gray>Debug logging disabled."

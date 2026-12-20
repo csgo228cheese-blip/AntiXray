@@ -364,9 +364,13 @@ public final class XrayMaskLayer implements ChunkMaskLayer {
         boolean oldOre = isOre(update.oldStateId());
         boolean newOre = isOre(update.newStateId());
         if (!oldOre && !newOre) {
-            // A non-ore block cannot change the ore list; only a surface move can
-            // change which ores fall inside the protected band.
-            if (update.oldSurfaceY() != update.newSurfaceY()) {
+            // A non-ore block cannot change the ore list, but if it lives in a
+            // section that the cached base copied for ore replacement, that
+            // copy is stale after the edit. Rebuild it so later resends never
+            // restore the old block. A surface move also changes which ores
+            // stay in the protected band.
+            if (update.oldSurfaceY() != update.newSurfaceY()
+                    || ores.sectionMayHaveOres((y >> 4) - ores.minSectionY)) {
                 ores.invalidateBase();
             }
             return;
@@ -483,6 +487,7 @@ public final class XrayMaskLayer implements ChunkMaskLayer {
         private int chunkX;
         private int chunkZ;
         private int minSectionY;
+        private volatile long oreSectionMask;
         private volatile Column base;
         private volatile Column sourceColumn;
 
@@ -491,8 +496,13 @@ public final class XrayMaskLayer implements ChunkMaskLayer {
                 sourceColumn = column;
                 indexed = false;
                 count = 0;
+                oreSectionMask = 0L;
                 base = null;
             }
+        }
+
+        boolean sectionMayHaveOres(int section) {
+            return section >= 0 && section < Long.SIZE && (oreSectionMask & (1L << section)) != 0L;
         }
 
         boolean indexed() {
@@ -566,6 +576,9 @@ public final class XrayMaskLayer implements ChunkMaskLayer {
             positions[count] = position;
             states[count] = state;
             count++;
+            if (section >= 0 && section < Long.SIZE) {
+                oreSectionMask |= 1L << section;
+            }
         }
 
         synchronized void invalidateBase() {

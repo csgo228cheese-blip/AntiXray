@@ -6,7 +6,7 @@
 
     <groupId>dev.serverdev.vision</groupId>
     <artifactId>antixray</artifactId>
-    <version>2.2.2</version>
+    <version>2.2.3</version>
     <packaging>jar</packaging>
     <name>AntiXray</name>
     <description>Ray-traced ore hiding for Paper, built on AntiCore</description>
@@ -61,7 +61,7 @@
         <dependency>
             <groupId>com.github.csgo228cheese-blip</groupId>
             <artifactId>anticore</artifactId>
-            <version>1.4.2</version>
+            <version>1.4.4</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

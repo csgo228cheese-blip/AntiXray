@@ -16,9 +16,7 @@ import dev.serverdev.vision.anticore.api.AntiCoreApi;
 import dev.serverdev.vision.anticore.api.ChunkMaskLayer;
 import dev.serverdev.vision.anticore.api.MaskedChunk;
 import dev.serverdev.vision.antixray.config.PluginConfig;
-import dev.serverdev.vision.core.block.BlockFlags;
 import dev.serverdev.vision.core.mask.ChunkMasker;
-import dev.serverdev.vision.core.ray.VoxelRaycaster;
 import dev.serverdev.vision.core.visibility.PlayerVisibility;
 import dev.serverdev.vision.core.world.ChunkData;
 import dev.serverdev.vision.core.world.WorldData;
@@ -402,42 +400,6 @@ public final class XrayMaskLayer implements ChunkMaskLayer {
         return extraOres.contains(stateId);
     }
 
-    /**
-     * Strict line-of-sight check for an ore: being adjacent to air is not
-     * enough; the eye must reach the ore block without crossing an occluder.
-     */
-    private boolean visibleByRay(World world, PlayerVisibility visibility, int x, int y, int z) {
-        WorldData data = core.world(world);
-        if (data == null) {
-            return false;
-        }
-        double sx = visibility.eyeX();
-        double sy = visibility.eyeY();
-        double sz = visibility.eyeZ();
-        double tx = x + 0.5;
-        double ty = y + 0.5;
-        double tz = z + 0.5;
-        double dx = tx - sx;
-        double dy = ty - sy;
-        double dz = tz - sz;
-        double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (dist < 0.001) {
-            return true;
-        }
-        boolean[] blocked = {false};
-        VoxelRaycaster.traceVoxels(data, sx, sy, sz, dx, dy, dz, dist, (bx, by, bz, flags) -> {
-            if (bx == x && by == y && bz == z) {
-                return false;
-            }
-            if ((flags & BlockFlags.OCCLUDING) != 0) {
-                blocked[0] = true;
-                return false;
-            }
-            return true;
-        });
-        return !blocked[0];
-    }
-
     private int fillFor(World world, int y) {
         String key = world.getName().toLowerCase(Locale.ROOT);
         Integer perWorld = worldFillOverrides.get(key);
@@ -685,11 +647,13 @@ public final class XrayMaskLayer implements ChunkMaskLayer {
                 }
                 int worldX = (chunkX << 4) | lx;
                 int worldZ = (chunkZ << 4) | lz;
-                // The ray mask says the ore is in the visible volume; require a
-                // strict direct line from the eye as well, so ores touching air
-                // around a corner or behind another block stay hidden.
-                if (visibility == null || !visibility.isVisible(worldX, y, worldZ)
-                        || !owner.visibleByRay(world, visibility, worldX, y, worldZ)) {
+                // A set mask bit for an occluding ore cell means AntiCore saw
+                // at least one of its faces from the eye through visible air
+                // (or the bounded prediction shell). A separate centre-to-eye
+                // ray is wrong here: on a wall viewed at an angle, that ray
+                // enters the neighbouring wall block before the ore's centre
+                // and hid legitimate wall ores beyond a few blocks.
+                if (visibility == null || !visibility.isVisible(worldX, y, worldZ)) {
                     continue;
                 }
                 if (copies[section] == null) {

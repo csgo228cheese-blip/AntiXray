@@ -2,10 +2,11 @@
 
 Ray-traced ore hiding for **Paper 1.21.0–26.4.0**, built on [AntiCore](https://github.com/csgo228cheese-blip/AntiCore).
 
-AntiXray replaces ores the player cannot actually see with surrounding rock **per player**. Ores in
-the revealed sphere around the player stay real, including ores that are genuinely exposed on the
-surface. Everything below the landscape surface is replaced unless it is inside that sphere. It is
-the ore module of the ServerDev stack and a **GPLv3** alternative to Orebfuscator's ore pass.
+AntiXray replaces ores the player cannot actually see with surrounding rock **per player**. Ores
+exposed to the player's visible air anywhere in the loaded view distance stay real, including ores
+that are genuinely exposed on the surface. Everything below the landscape surface is replaced
+unless AntiCore's line-of-sight volume marks the ore cell visible. It is the ore module of the
+ServerDev stack and a **GPLv3** alternative to Orebfuscator's ore pass.
 
 AntiXray is the ore module of the ServerDev stack:
 
@@ -51,7 +52,8 @@ terrain.
   * `fill-material` in `FILL` mode (stone/deepslate/netherrack/end stone or an explicit material), or
   * a deterministic weighted random block in `RANDOM` mode. The decoy is stable for a coordinate (or a
     chunk Y layer with `layer: true`), so resending a chunk never makes hidden ores flicker.
-* Restores ores that are visible to the current player through AntiCore's sphere visibility snapshot.
+* Restores ores whose cells are marked visible by AntiCore's line-of-sight volume (an exposed wall
+  face anywhere in the loaded view distance). Hidden ores behind solid rock stay replaced.
 * The landscape surface is computed from solid terrain only: water, leaves and logs never push it up,
   so an ocean or a tree canopy does not keep the ores under it exposed.
 * With the default `surface-layers: 0` only the actual surface block stays real; an ore one block below
@@ -59,14 +61,16 @@ terrain.
 * Chunk resends after visibility or block changes are handled by AntiCore; ore indices are updated
   incrementally, so a single block edit no longer re-indexes the whole chunk.
 
-AntiFreecam also fills hidden terrain. When both are installed, AntiXray keeps visible ores real and is
-otherwise a no-op; AntiXray is most useful when only ore hiding is wanted.
+AntiFreecam also fills hidden terrain. When both are installed they consume the same AntiCore
+visibility snapshot: AntiFreecam fills hidden blocks/air and AntiXray hides only hidden ores while
+keeping every exposed ore real across the loaded view distance. AntiCore 1.7.1 or newer is
+recommended for the full 512-block line-of-sight reach and 8192-section cap.
 
 ## Requirements
 
 * Paper 1.21.0–26.4.0 (or a compatible fork)
 * Java 21 for 1.21.x, Java 25 for 26.x
-* [AntiCore](https://github.com/csgo228cheese-blip/AntiCore) 1.3.0
+* [AntiCore](https://github.com/csgo228cheese-blip/AntiCore) 1.7.1 or newer (for full-view ore visibility)
 * PacketEvents 2.15.1
 
 26.4.1 is not supported until PacketEvents 2.15.2 is released. 1.20.x is not supported.
@@ -77,7 +81,7 @@ otherwise a no-op; AntiXray is most useful when only ore hiding is wanted.
 mvn clean package
 ```
 
-The plugin is written to `target/AntiXray-2.2.0.jar`.
+The plugin is written to `target/AntiXray-2.2.4.jar`.
 
 ```bash
 mvn test
@@ -85,7 +89,7 @@ mvn test
 
 ## Install
 
-1. Put `packetevents-spigot-2.15.1.jar`, `AntiCore-1.3.0.jar` and `AntiXray-2.2.0.jar` in `plugins/`.
+1. Put `packetevents-spigot-2.15.1.jar`, `AntiCore-1.7.1.jar` and `AntiXray-2.2.4.jar` in `plugins/`.
 2. Restart the server. `config.yml` is created on first start.
 3. Remove Orebfuscator if it was hiding the same ores; two plugins rewriting ore blocks fight over the
    same chunk packet.
